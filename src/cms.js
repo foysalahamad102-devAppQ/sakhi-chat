@@ -261,7 +261,7 @@ function injectCss() {
 .auth .cms-block, .auth .cms-notice { background: #ffffff26; color: #fff; border-color: #ffffff55; backdrop-filter: blur(4px); }
 .auth .cms-body { color: #ffffffdd; }
 .cms-admin { position: fixed; inset: 0; z-index: 100; background: #0008; display: flex; justify-content: center; }
-.cms-panel { background: var(--bg, #fff); color: var(--text, #222); width: 100%; max-width: 640px; height: 100%; overflow-y: auto; padding: 14px 16px 40px; }
+.cms-panel { background: var(--bg, #fff); color: var(--text, #222); width: 100%; max-width: 640px; height: 100%; overflow-y: auto; padding: calc(env(safe-area-inset-top, 0px) + 42px) 16px 40px; box-sizing: border-box; }
 .cms-top { display: flex; align-items: center; justify-content: space-between; }
 .cms-top h2 { margin: 0; font-size: 20px; }
 .cms-panel h3 { margin: 18px 0 8px; font-size: 16px; }
