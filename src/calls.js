@@ -241,7 +241,7 @@ async function joinRoom() {
     <button class="callbtn accept" id="enable-audio" hidden>🔊 শব্দ চালু করুন</button>
     <div class="call-actions bar">
       <button class="callbtn round" id="mute">🎤</button>
-      ${isVideo ? '<button class="callbtn round" id="cam">📹</button><button class="callbtn round" id="flip">🔄</button>' : ''}
+      ${isVideo ? '<button class="callbtn round" id="cam">📹</button><button class="callbtn round" id="flip">🔄</button><button class="callbtn round" id="scr" title="স্ক্রিন শেয়ার">🖥️</button>' : ''}
       <button class="callbtn round" id="spk">🔊</button>
       <button class="callbtn end round" id="hang">📞</button>
     </div></div>`;
@@ -316,6 +316,15 @@ async function joinRoom() {
       if (want) await room.switchActiveDevice('audiooutput', want.deviceId);
       else toast(speaker ? 'স্পিকার চালু' : 'স্পিকার বন্ধ');
     } catch { toast('এই ডিভাইসে স্পিকার বদলানো যায়নি।'); }
+  };
+  const scrBtn = overlay.querySelector('#scr');
+  if (scrBtn) scrBtn.onclick = async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) return toast('এই ফোনে স্ক্রিন শেয়ার এখনো চালু নেই (ওয়েব/ডেস্কটপে চলবে)।');
+    try {
+      const on = room.localParticipant.isScreenShareEnabled;
+      await room.localParticipant.setScreenShareEnabled(!on, { audio: false });
+      scrBtn.textContent = on ? '🖥️' : '⏹️';
+    } catch { toast('স্ক্রিন শেয়ার চালু করা যায়নি।'); }
   };
   const camBtn = overlay.querySelector('#cam');
   if (camBtn) {

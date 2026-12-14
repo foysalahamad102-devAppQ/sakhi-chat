@@ -2,6 +2,8 @@ import './style.css';
 import { createClient } from '@supabase/supabase-js';
 import { initCalls, startCall, stopCalls, openPendingIncoming } from './calls.js';
 import { initNativePush, removeNativePush } from './native-push.js';
+import { initGroupCalls, startGroupCall, destroyGroupCalls } from './groupcall.js';
+import { loadCallHistory, renderCallHistory } from './callhistory.js';
 import { crowd } from './crowd.js';
 import { registerSW, pushSupported, pushEnabled, enablePush, removePush } from './push.js';
 import { mountSlots, isAdmin, openAdmin } from './cms.js';
@@ -70,6 +72,7 @@ async function route() {
   if (!data) return renderProfileSetup();
   await loadConvs();
   initCalls({ sb, getMe: () => state.me, getConvs: () => state.convs, reloadConvs: loadConvs });
+  initGroupCalls(sb, { id: state.me.id, name: state.profile.display_name || state.profile.username, avatar: null });
   initNativePush(sb, state.me.id, () => openPendingIncoming());
   renderList();
   const deep = new URLSearchParams(location.search).get('c');
@@ -277,6 +280,8 @@ function renderList(err = '') {
       <h1>চ্যাট</h1>
       <button class="iconbtn" id="theme" title="থিম বদলান">🎨</button>
       <button class="iconbtn" id="bell" title="নোটিফিকেশন">🔔</button>
+      <button class="iconbtn" id="gcall" title="গ্রুপ কল">👥</button>
+      <button class="iconbtn" id="chist" title="কল হিস্ট্রি">🕘</button>
       <button class="iconbtn" id="new" title="নতুন চ্যাট">＋</button>
       <button class="iconbtn" id="admin" title="অ্যাডমিন প্যানেল" hidden>⚙️</button>
       <button class="iconbtn" id="out" title="লগআউট">⎋</button>
@@ -319,7 +324,7 @@ function renderList(err = '') {
   } else {
     bell.onclick = () => alert('নোটিফিকেশনের জন্য VAPID কী সেট করতে হবে (README দেখুন) এবং ব্রাউজারকে পুশ সমর্থন করতে হবে।');
   }
-  document.getElementById('out').onclick = async () => { stopCalls(); await removeNativePush(sb); await removePush(sb); await sb.auth.signOut(); state.me = null; urlCache.clear(); renderAuth(); };
+  document.getElementById('out').onclick = async () => { destroyGroupCalls(); stopCalls(); await removeNativePush(sb); await removePush(sb); await sb.auth.signOut(); state.me = null; urlCache.clear(); renderAuth(); };
   document.getElementById('new').onclick = async () => {
     const u = prompt('যার সাথে কথা বলতে চান তার ইউজারনেম:');
     if (!u) return;
@@ -327,6 +332,34 @@ function renderList(err = '') {
     if (error) return renderList(error.message);
     await loadConvs();
     openChat(data);
+  };
+  document.getElementById('gcall').onclick = () => {
+    const people = state.convs.filter((c) => c.otherId);
+    if (!people.length) return alert('আগে কারো সঙ্গে চ্যাট শুরু করুন, তারপর গ্রুপ কল করা যাবে।');
+    const box = document.createElement('div');
+    box.className = 'modal';
+    box.innerHTML = `<div class="sheet"><h3>গ্রুপ কল — কাদের ডাকবেন?</h3>
+      ${people.map((c) => `<label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" value="${c.otherId}" data-name="${esc(c.name)}"> ${esc(c.name)}</label>`).join('')}
+      <div style="display:flex;gap:10px;margin-top:14px"><button class="primary" id="gc-audio">📞 অডিও</button><button class="primary" id="gc-video">🎥 ভিডিও</button><button id="gc-x">বাতিল</button></div></div>`;
+    document.body.appendChild(box);
+    const go = (type) => {
+      const sel = [...box.querySelectorAll('input:checked')].map((i) => ({ id: i.value, name: i.dataset.name, avatar: null }));
+      box.remove();
+      if (!sel.length) return alert('কমপক্ষে একজনকে বেছে নিন।');
+      startGroupCall(sel, type, 'গ্রুপ কল');
+    };
+    box.querySelector('#gc-audio').onclick = () => go('audio');
+    box.querySelector('#gc-video').onclick = () => go('video');
+    box.querySelector('#gc-x').onclick = () => box.remove();
+  };
+  document.getElementById('chist').onclick = async () => {
+    const box = document.createElement('div');
+    box.className = 'modal';
+    box.innerHTML = `<div class="sheet" style="max-height:85vh;overflow:auto"><h3>কল হিস্ট্রি</h3><div id="chist-list">লোড হচ্ছে…</div><button id="chist-x" style="margin-top:12px">বন্ধ করুন</button></div>`;
+    document.body.appendChild(box);
+    box.querySelector('#chist-x').onclick = () => box.remove();
+    const items = await loadCallHistory(sb, state.me.id, state.convs);
+    renderCallHistory(box.querySelector('#chist-list'), items, { onCallBack: (it) => { box.remove(); startCall(it.convId, it.type, it.name); } });
   };
   app.querySelectorAll('.row').forEach((r) => (r.onclick = () => openChat(r.dataset.id)));
 }

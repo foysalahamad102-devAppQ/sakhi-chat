@@ -23,10 +23,12 @@ export async function initNativePush(sb, userId, onOpenCall) {
     });
     await PushNotifications.addListener('pushNotificationReceived', (n) => {
       if (n.data?.type === 'incoming_call') onOpenCall?.(n.data.call_id);
+      if (n.data?.type === 'incoming_group_call') window.SakhiGroupCall?.openInvite(n.data.call_id);
     });
     await PushNotifications.addListener('pushNotificationActionPerformed', (a) => {
       const d = a.notification?.data;
       if (d?.type === 'incoming_call') onOpenCall?.(d.call_id);
+      if (d?.type === 'incoming_group_call') window.SakhiGroupCall?.openInvite(d.call_id);
     });
     await PushNotifications.register();
   } catch (e) { console.warn('native push init failed', e); }
