@@ -1,0 +1,100 @@
+:root {
+  --brand: #7c3aed;
+  --brand-soft: #ede9fe;
+  --bg: #faf9fc;
+  --text: #1f1b2e;
+  --muted: #6b6880;
+  --mine: #7c3aed;
+  --theirs: #ffffff;
+  --border: #e6e3ef;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font-family: system-ui, -apple-system, "Noto Sans Bengali", "Segoe UI", sans-serif; }
+#app { height: 100dvh; max-width: 720px; margin: 0 auto; background: #fff; display: flex; flex-direction: column;
+  box-shadow: 0 0 40px rgba(0,0,0,.05); }
+button { font: inherit; cursor: pointer; }
+input { font: inherit; }
+
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border);
+  padding-top: max(12px, env(safe-area-inset-top)); }
+.topbar h1 { font-size: 18px; margin: 0; flex: 1; }
+.iconbtn { background: none; border: 0; font-size: 20px; padding: 6px 8px; border-radius: 8px; }
+.iconbtn:hover { background: var(--brand-soft); }
+
+.auth { padding: 32px 22px; display: flex; flex-direction: column; gap: 12px; justify-content: center; flex: 1; }
+.auth h1 { margin: 0 0 4px; color: var(--brand); }
+.auth p { margin: 0 0 8px; color: var(--muted); font-size: 14px; }
+.field { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; width: 100%; }
+.primary { background: var(--brand); color: #fff; border: 0; padding: 12px 16px; border-radius: 12px; font-weight: 600; }
+.link { background: none; border: 0; color: var(--brand); padding: 6px; }
+.error { color: #b91c1c; font-size: 14px; min-height: 18px; }
+
+.list { flex: 1; overflow-y: auto; }
+.row { display: flex; align-items: center; gap: 12px; padding: 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.row:hover { background: var(--bg); }
+.avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-soft); color: var(--brand);
+  display: grid; place-items: center; font-weight: 700; flex: none; }
+.row small { color: var(--muted); display: block; }
+.empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+
+.messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
+.msg { max-width: 78%; position: relative; display: flex; flex-direction: column; }
+.msg.mine { align-self: flex-end; align-items: flex-end; }
+.msg.theirs { align-self: flex-start; }
+.bubble { padding: 9px 12px; border-radius: 18px; line-height: 1.4; word-break: break-word; white-space: pre-wrap;
+  border: 1px solid var(--border); background: var(--theirs); cursor: pointer; }
+.mine .bubble { background: var(--mine); color: #fff; border-color: var(--mine); }
+.bubble img, .bubble video { max-width: 100%; border-radius: 12px; display: block; }
+.bubble audio { max-width: 100%; height: 38px; }
+.time { font-size: 11px; color: var(--muted); margin: 2px 6px; }
+.reacts { display: flex; gap: 4px; margin-top: -8px; z-index: 1; }
+.chip { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 1px 6px; font-size: 13px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.chip.on { background: var(--brand-soft); border-color: var(--brand); }
+.picker { position: absolute; top: -44px; background: #fff; border: 1px solid var(--border); border-radius: 26px;
+  padding: 6px 8px; display: flex; gap: 4px; box-shadow: 0 6px 20px rgba(0,0,0,.15); z-index: 5; }
+.mine .picker { right: 0; } .theirs .picker { left: 0; }
+.picker button { background: none; border: 0; font-size: 24px; padding: 2px 4px; border-radius: 8px; transition: transform .1s; }
+.picker button:hover { transform: scale(1.3); }
+
+.composer { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border);
+  padding-bottom: max(8px, env(safe-area-inset-bottom)); background: #fff; }
+.composer input[type=text] { flex: 1; padding: 11px 14px; border: 1px solid var(--border); border-radius: 22px; }
+.recording { color: #b91c1c; font-weight: 600; flex: 1; padding-left: 10px; }
+.rec-on { background: #fee2e2; }
+.hint { font-size: 12px; color: var(--muted); text-align: center; padding: 6px; }
+
+/* ---------- calls ---------- */
+#call-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(20, 14, 40, .92); display: flex; align-items: center; justify-content: center; color: #fff; }
+#call-overlay[hidden] { display: none; }
+.call-card { text-align: center; padding: 24px; }
+.call-card h2 { margin: 14px 0 4px; }
+.call-card p { margin: 0 0 28px; opacity: .8; }
+.avatar.big { width: 96px; height: 96px; font-size: 38px; margin: 0 auto; background: #fff; }
+.call-actions { display: flex; gap: 18px; justify-content: center; }
+.callbtn { border: 0; border-radius: 28px; padding: 14px 26px; font-weight: 700; color: #fff; background: #4b4568; }
+.callbtn.accept { background: #16a34a; }
+.callbtn.end { background: #dc2626; }
+.callbtn.round { width: 58px; height: 58px; padding: 0; border-radius: 50%; font-size: 22px; }
+.incall { position: absolute; inset: 0; background: #0f0b1f; }
+.incall .remote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.incall .remote video { width: 100%; height: 100%; object-fit: cover; }
+.incall .local { position: absolute; right: 14px; top: max(14px, env(safe-area-inset-top)); width: 110px; height: 150px; object-fit: cover;
+  border-radius: 14px; border: 2px solid #fff3; background: #000; transform: scaleX(-1); }
+.incall .who { position: absolute; left: 0; right: 0; top: max(18px, env(safe-area-inset-top)); text-align: center; display: flex; flex-direction: column; text-shadow: 0 1px 6px #000a; pointer-events: none; }
+.incall .who span { opacity: .85; font-size: 14px; }
+.incall .bar { position: absolute; left: 0; right: 0; bottom: max(28px, env(safe-area-inset-bottom)); }
+.incall #enable-audio { position: absolute; left: 50%; transform: translateX(-50%); bottom: 120px; }
+.toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #1f1b2e; color: #fff; padding: 10px 16px;
+  border-radius: 20px; z-index: 200; font-size: 14px; }
+
+/* লগইন স্ক্রিনের নারী-আকৃতি */
+.crowd { display: flex; justify-content: center; align-items: flex-end; flex-wrap: wrap; gap: 0; margin: 0 -10px 6px; }
+.crowd .grp { animation: sway 3.8s ease-in-out infinite; animation-delay: var(--d); transform-origin: 50% 100%; }
+.crowd svg { display: block; overflow: visible; height: 84px; width: auto; }
+.crowd .hrt { animation: beat 1.6s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes beat { 0%, 100% { opacity: .95; } 50% { opacity: .4; } }
+[data-theme="quiet"] .crowd { display: none; }
+@media (prefers-reduced-motion: reduce) { .crowd .grp, .crowd .hrt { animation: none; } }
