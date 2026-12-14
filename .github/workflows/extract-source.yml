@@ -35,7 +35,10 @@ jobs:
           grep -RhoE '[A-Z][A-Z0-9_]*SUPABASE[A-Z0-9_]*' "$root" --exclude-dir=node_modules --exclude-dir=.git --exclude='*.zip' 2>/dev/null | sort -u || true
           echo '===== Files mentioning privileged keys (filenames only) ====='
           grep -RIlE 'service_role|sb_secret_' "$root" --exclude-dir=node_modules --exclude-dir=.git --exclude='*.zip' 2>/dev/null || true
-          rsync -a --ignore-existing --exclude='.git/' --exclude='node_modules/' --exclude='dist/' --exclude='build/' --exclude='.next/' --include='.env.example' --exclude='.env' --exclude='.env.*' "$root"/ ./
+          # Additive update: overwrite files present in the archive and add new
+          # ones, but never delete repo files absent from the archive. Repo
+          # automation (.github) and the archive itself are preserved.
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='sakhi-chat-source.zip' --exclude='node_modules/' --exclude='dist/' --exclude='build/' --exclude='.next/' --include='.env.example' --exclude='.env' --exclude='.env.*' "$root"/ ./
           git status --short
       - name: Commit extracted source
         shell: bash
@@ -45,8 +48,8 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           if git diff --cached --quiet; then
-            echo 'No new files to commit.'
+            echo 'No source changes to commit.'
           else
-            git commit -m 'Extract Sakhi source to repository root'
+            git commit -m 'Update Sakhi source at repository root (berry)'
             git push
           fi
