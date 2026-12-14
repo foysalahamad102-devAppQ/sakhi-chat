@@ -16,10 +16,10 @@ jobs:
         run: |
           set -euo pipefail
           ls -la
-          unzip -l sakhi-chat-source.zip | head -n 400
+          unzip -l sakhi-stage12.zip | head -n 400
           rm -rf /tmp/sakhi-src
           mkdir -p /tmp/sakhi-src
-          unzip -q sakhi-chat-source.zip -d /tmp/sakhi-src
+          unzip -q sakhi-stage12.zip -d /tmp/sakhi-src
           root=/tmp/sakhi-src
           shopt -s dotglob nullglob
           entries=("$root"/*)
@@ -38,7 +38,7 @@ jobs:
           # Additive update: overwrite files present in the archive and add new
           # ones, but never delete repo files absent from the archive. Repo
           # automation (.github) and the archive itself are preserved.
-          rsync -a --exclude='.git/' --exclude='.github/' --exclude='sakhi-chat-source.zip' --exclude='node_modules/' --exclude='dist/' --exclude='build/' --exclude='.next/' --include='.env.example' --exclude='.env' --exclude='.env.*' "$root"/ ./
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='sakhi-stage12.zip' --exclude='node_modules/' --exclude='dist/' --exclude='build/' --exclude='.next/' --include='.env.example' --exclude='.env' --exclude='.env.*' "$root"/ ./
           git status --short
       - name: Commit extracted source
         shell: bash
@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -A
+          mv -f sakhi-stage12.zip sakhi-chat-source.zip && git add -A
           if git diff --cached --quiet; then
             echo 'No source changes to commit.'
           else
