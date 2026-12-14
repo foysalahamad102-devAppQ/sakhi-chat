@@ -98,3 +98,124 @@ input { font: inherit; }
 @keyframes beat { 0%, 100% { opacity: .95; } 50% { opacity: .4; } }
 [data-theme="quiet"] .crowd { display: none; }
 @media (prefers-reduced-motion: reduce) { .crowd .grp, .crowd .hrt { animation: none; } }
+
+/* =====================================================================
+   "বেরি" থিম: গোলাপি-বেগুনি গ্রেডিয়েন্ট, কাচের প্যানেল, ভাসমান হৃদয়
+   (নতুন ইউজারদের ডিফল্ট থিম; 🎨 চেপে অন্য থিমেও যাওয়া যায়)
+   ===================================================================== */
+[data-theme="berry"] {
+  --brand: #ff7ac3; --brand-soft: rgba(255, 255, 255, .16); --bg: #5a0c48; --surface: rgba(255, 255, 255, .11);
+  --text: #ffffff; --muted: rgba(255, 255, 255, .72); --border: rgba(255, 255, 255, .2); --theirs: rgba(255, 255, 255, .17);
+  --mine-bg: linear-gradient(135deg, #e5509f, #9b4fd0);
+  --hero: linear-gradient(180deg, #8a2575 0%, #a22f84 38%, #7b1763 100%);
+}
+[data-theme="berry"] body { background: #5a0c48; }
+[data-theme="berry"] #app { background: var(--hero); }
+[data-theme="berry"] .topbar { background: rgba(255, 255, 255, .08); border-bottom: 1px solid rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+[data-theme="berry"] .topbar h1 { background: none; -webkit-text-fill-color: #fff; color: #fff; }
+[data-theme="berry"] .iconbtn { color: #fff; }
+[data-theme="berry"] .iconbtn:hover { background: rgba(255, 255, 255, .16); }
+[data-theme="berry"] .flag.thin { opacity: .9; }
+[data-theme="berry"] .avatar { background: linear-gradient(135deg, #ff7ac3, #a64cc9); color: #fff; }
+
+/* চ্যাট তালিকা: প্রতিটা সারি একটা কাচের কার্ড */
+[data-theme="berry"] .list { padding: 12px; }
+[data-theme="berry"] .row { background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .16); border-radius: 20px; margin-bottom: 10px; transition: transform .15s, background .15s; }
+[data-theme="berry"] .row:hover { background: rgba(255, 255, 255, .2); transform: translateY(-1px); }
+[data-theme="berry"] .empty { color: var(--muted); }
+
+/* মেসেজ ও কম্পোজার */
+[data-theme="berry"] .messages { background: transparent; }
+[data-theme="berry"] .bubble { color: #fff; border-color: rgba(255, 255, 255, .2); background: var(--theirs); }
+[data-theme="berry"] .mine .bubble { background: var(--mine-bg); border-color: transparent; box-shadow: 0 4px 14px rgba(120, 20, 110, .35); }
+[data-theme="berry"] .chip { background: rgba(80, 14, 66, .85); color: #fff; border-color: rgba(255, 255, 255, .25); }
+[data-theme="berry"] .chip.on { background: #b3237b; border-color: #ff9ad2; }
+[data-theme="berry"] .picker { background: rgba(70, 12, 58, .96); border-color: rgba(255, 255, 255, .22); }
+[data-theme="berry"] .composer, [data-theme="berry"] .tray { background: rgba(255, 255, 255, .09); border-top: 1px solid rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+[data-theme="berry"] .composer input[type=text] { background: rgba(255, 255, 255, .17); border: 1px solid rgba(255, 255, 255, .26); color: #fff; }
+[data-theme="berry"] .composer input[type=text]::placeholder { color: rgba(255, 255, 255, .7); }
+[data-theme="berry"] #send { background: linear-gradient(135deg, #ff7ac3, #a64cc9); color: #fff; width: 40px; height: 40px; border-radius: 50%; padding: 0; }
+[data-theme="berry"] .tray button { background: rgba(255, 255, 255, .15); color: #fff; border-color: rgba(255, 255, 255, .22); }
+[data-theme="berry"] .rec-on { background: rgba(255, 90, 120, .35); }
+[data-theme="berry"] .recording { color: #ffd0d8; }
+[data-theme="berry"] .hint { color: var(--muted); }
+[data-theme="berry"] .toast { background: rgba(70, 12, 58, .95); }
+
+/* লগইন, সাইন-আপ, নতুন পাসওয়ার্ড ও প্রোফাইল স্ক্রিন (সব থিমেই চলে) */
+.auth.lv { padding: 0; gap: 0; justify-content: flex-start; animation: none; }
+.auth.lv::before { /* ভাসমান ঝাপসা হৃদয় */
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: .9;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='420' viewBox='0 0 360 420' fill='%23ffffff' fill-opacity='.07' stroke='%23ffffff' stroke-opacity='.1'%3E%3Cpath id='h' d='M0 14C-8 4-24-4-24-18c0-10 8-16 16-16 6 0 10 3 12 8 2-5 6-8 12-8 8 0 16 6 16 16C32-4 8 4 0 14z' transform='translate(60 70) scale(1.3)'/%3E%3Cpath d='M0 14C-8 4-24-4-24-18c0-10 8-16 16-16 6 0 10 3 12 8 2-5 6-8 12-8 8 0 16 6 16 16C32-4 8 4 0 14z' transform='translate(250 40) scale(.9)'/%3E%3Cpath d='M0 14C-8 4-24-4-24-18c0-10 8-16 16-16 6 0 10 3 12 8 2-5 6-8 12-8 8 0 16 6 16 16C32-4 8 4 0 14z' transform='translate(310 190) scale(1.6)'/%3E%3Cpath d='M0 14C-8 4-24-4-24-18c0-10 8-16 16-16 6 0 10 3 12 8 2-5 6-8 12-8 8 0 16 6 16 16C32-4 8 4 0 14z' transform='translate(120 220) scale(1.1)'/%3E%3Cpath d='M0 14C-8 4-24-4-24-18c0-10 8-16 16-16 6 0 10 3 12 8 2-5 6-8 12-8 8 0 16 6 16 16C32-4 8 4 0 14z' transform='translate(40 340) scale(.8)'/%3E%3Cpath d='M0 14C-8 4-24-4-24-18c0-10 8-16 16-16 6 0 10 3 12 8 2-5 6-8 12-8 8 0 16 6 16 16C32-4 8 4 0 14z' transform='translate(230 360) scale(1.2)'/%3E%3C/svg%3E");
+  background-size: 360px 420px; animation: heartdrift 38s linear infinite;
+}
+@keyframes heartdrift { to { background-position: 0 -420px; } }
+.lv-hero { text-align: center; padding: max(46px, env(safe-area-inset-top)) 20px 18px; display: flex; flex-direction: column; align-items: center; }
+.lv-logo { filter: drop-shadow(0 8px 18px rgba(80, 0, 60, .35)); animation: float 4.5s ease-in-out infinite; }
+.auth.lv .lv-hero h1 { font-size: 34px; font-weight: 600; margin: 14px 0 2px; color: #fff; }
+.auth.lv .lv-hero p { margin: 0; font-size: 17px; color: rgba(255, 255, 255, .85); }
+.lv-sheet { margin-top: auto; width: 100%; max-width: 560px; align-self: center; padding: 24px 22px max(26px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 8px; border-radius: 34px 34px 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .17), rgba(255, 255, 255, .05));
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.lv-lab { font-size: 17px; margin-top: 6px; color: #fff; }
+.lv-field { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 16px; border-radius: 999px;
+  background: rgba(255, 255, 255, .17); border: 1px solid transparent; transition: border-color .2s, box-shadow .2s, background .2s; }
+.lv-field:focus-within { background: rgba(255, 255, 255, .24); border-color: rgba(255, 255, 255, .6); box-shadow: 0 0 0 4px rgba(255, 255, 255, .1); }
+.lv-field input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font-size: 16px; }
+.lv-field input::placeholder { color: rgba(255, 255, 255, .68); }
+.lv-field input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shadow: 0 0 0 40px #a03d8c inset; caret-color: #fff; }
+.lv-eye { background: none; border: 0; padding: 4px; display: grid; place-items: center; opacity: .9; }
+.lv-eye .slash { transition: opacity .15s; }
+.lv-eye.shown .slash { opacity: 0; }
+.lv-opts { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; margin-top: 2px; }
+.lv-chk { display: flex; align-items: center; gap: 10px; }
+.lv-chk input { position: absolute; opacity: 0; pointer-events: none; }
+.lv-chk i { width: 22px; height: 22px; border-radius: 6px; background: rgba(255, 255, 255, .22); display: inline-grid; place-items: center; flex: none; }
+.lv-chk input:checked + i::after { content: '✓'; font-size: 14px; font-style: normal; color: #fff; }
+.lv-chk input:focus-visible + i { outline: 2px solid #fff; }
+.lv-age { font-size: 13px; line-height: 1.4; align-items: flex-start; }
+.lv-forgot { background: none; border: 0; padding: 0; font: inherit; color: #fff; }
+.auth.lv .error { color: #ffe1ea; font-size: 14px; min-height: 0; background: none; padding: 0; }
+.auth.lv .error:empty { display: none; }
+.lv-btn { height: 58px; margin-top: 10px; border: 0; border-radius: 999px; font-size: 18px; font-weight: 600; color: #fff;
+  background: linear-gradient(180deg, #a04d86 0%, #9a80c8 100%); box-shadow: 0 10px 26px rgba(70, 10, 80, .35); transition: transform .12s, filter .2s; }
+.lv-btn:active { transform: scale(.98); }
+.lv-btn:hover { filter: brightness(1.08); }
+.lv-foot { text-align: center; margin-top: 12px; font-size: 15px; color: rgba(255, 255, 255, .9); }
+.auth.lv .lv-foot .link { color: #fff; font-weight: 700; text-decoration: underline; }
+.lv-tag { text-align: center; margin-top: 8px; font-size: 13px; color: rgba(255, 255, 255, .72); line-height: 1.4; }
+.auth.lv .cms-slot { padding: 0; }
+
+/* প্রোফাইল-সেটআপের মতো পুরোনো .auth স্ক্রিনও বেরি থিমে মানানসই */
+[data-theme="berry"] .auth { background: var(--hero); }
+[data-theme="berry"] .auth .field { background: rgba(255, 255, 255, .17); border: 1px solid rgba(255, 255, 255, .26); color: #fff; border-radius: 999px; padding: 15px 18px; }
+[data-theme="berry"] .auth .field::placeholder { color: rgba(255, 255, 255, .7); }
+[data-theme="berry"] .auth .primary { background: linear-gradient(180deg, #a04d86, #9a80c8); color: #fff; border-radius: 999px; padding: 16px; font-size: 17px; }
+@media (prefers-reduced-motion: reduce) { .auth.lv::before, .lv-logo { animation: none; } }
+.composer input[type=text] { min-width: 0; }
+
+/* বেরি বসানোর সময় বর্তমান কোডের সঙ্গে মানানসই ছোট যোগ (গাইডে ছিল না):
+   লগইন সব থিমেই বেরি গ্রেডিয়েন্টে থাকবে, ছোট ফোনে স্ক্রল হবে,
+   কল স্ক্রিন ও অ্যাডমিন প্যানেলের লেখা বেরি থিমে পড়া যাবে। */
+.auth.lv { position: relative; overflow-y: auto; color: #fff;
+  background: linear-gradient(180deg, #8a2575 0%, #a22f84 38%, #7b1763 100%); }
+.lv-hero, .lv-sheet, .auth.lv > .cms-slot { position: relative; z-index: 1; }
+.lv-floaters { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.lv-floaters span { position: absolute; bottom: -40px; color: rgba(255, 255, 255, .2);
+  animation: lv-rise 9s linear infinite; }
+.lv-floaters span:nth-child(1) { left: 8%; font-size: 26px; }
+.lv-floaters span:nth-child(2) { left: 28%; font-size: 18px; animation-delay: 2s; }
+.lv-floaters span:nth-child(3) { left: 52%; font-size: 32px; animation-delay: 4s; }
+.lv-floaters span:nth-child(4) { left: 74%; font-size: 20px; animation-delay: 1s; }
+.lv-floaters span:nth-child(5) { left: 90%; font-size: 28px; animation-delay: 5.5s; }
+@keyframes lv-rise { to { transform: translateY(-110dvh) rotate(24deg); opacity: 0; } }
+[data-theme="berry"] .error { color: #ffe1ea; }
+[data-theme="berry"] #call-overlay { background: linear-gradient(180deg, rgba(90, 12, 72, .96), rgba(123, 23, 99, .96)); }
+[data-theme="berry"] .avatar.big { background: linear-gradient(135deg, #ff7ac3, #a64cc9); color: #fff; }
+[data-theme="berry"] .cms-panel .field,
+[data-theme="berry"] .cms-form select,
+[data-theme="berry"] .cms-form textarea {
+  background: rgba(255, 255, 255, .14); color: #fff; border-color: rgba(255, 255, 255, .3); }
+@media (prefers-reduced-motion: reduce) { .lv-floaters span { animation: none; } }
