@@ -7,13 +7,20 @@ on:
     paths:
       - 'src/**'
       - 'public/**'
+      - 'assets/**'
+      - 'scripts/**'
       - 'index.html'
       - 'package.json'
       - 'package-lock.json'
+      - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -31,79 +38,71 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
+      - name: Read app version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "Building Sakhi $VERSION (versionCode $CODE)"
       - name: Install dependencies
         run: npm ci
-      - name: Build web assets with a relative base for the WebView
+      - name: Build web app
+        run: npm run build
+      - name: Add Android platform (berry Capacitor config)
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$VITE_SUPABASE_URL"
-          test -n "$VITE_SUPABASE_ANON_KEY"
-          if [ -z "$VITE_VAPID_PUBLIC_KEY" ]; then echo '::warning::VAPID_PUBLIC_KEY secret is not set; web push will not work.'; fi
-          npx vite build --base=./
-          sed -i 's#href="/manifest#href="./manifest#g' dist/index.html
-          sed -i 's#"/icon-#"icon-#g; s#"start_url": "/"#"start_url": "."#g' dist/manifest.webmanifest
-          sed -i "s#'/icon-#'icon-#g" dist/sw.js
-          sed -i 's#"/sw.js"#"./sw.js"#g' dist/assets/*.js || true
-          sed -i "s#'/sw.js'#'./sw.js'#g" dist/assets/*.js || true
-          ls -la dist dist/assets
-      - name: Generate the Capacitor Android project in the runner
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm install --no-save @capacitor/core@^6 @capacitor/cli@^6 @capacitor/android@^6
-          cat > capacitor.config.json <<'JSON'
-          {
-            "appId": "com.sakhi.chat",
-            "appName": "Sakhi",
-            "webDir": "dist"
-          }
-          JSON
+          cat capacitor.config.json
           npx cap add android
-          manifest=android/app/src/main/AndroidManifest.xml
-          python3 - "$manifest" <<'PY'
-          import sys
-          path = sys.argv[1]
-          text = open(path).read()
-          perms = [
-              'android.permission.CAMERA',
-              'android.permission.RECORD_AUDIO',
-              'android.permission.MODIFY_AUDIO_SETTINGS',
-              'android.permission.POST_NOTIFICATIONS',
-          ]
-          add = ''.join(f'    <uses-permission android:name="{p}" />\n' for p in perms if p not in text)
-          if add:
-              text = text.replace('</manifest>', add + '</manifest>')
-              open(path, 'w').write(text)
-          print(open(path).read())
-          PY
+          node scripts/patch-android-permissions.mjs
+          npm run android:assets
           npx cap sync android
-      - name: Build the debug APK
+      - name: Set Android version
         shell: bash
-        working-directory: android
         run: |
           set -euo pipefail
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
-          ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/sakhi-chat-debug.apk"
-      - name: Upload the APK artifact
-        uses: actions/upload-artifact@v4
+          sed -i -E "s/versionCode [0-9]+/versionCode $VERSION_CODE/" android/app/build.gradle
+          sed -i -E "s/versionName \"[^\"]+\"/versionName \"$VERSION\"/" android/app/build.gradle
+          grep -E 'applicationId|versionCode|versionName' android/app/build.gradle
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --stacktrace
+      - name: Prepare and verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp android/app/build/outputs/apk/debug/app-debug.apk sakhi-chat.apk
+          ls -lh sakhi-chat.apk
+          sha256sum sakhi-chat.apk | tee sakhi-chat.apk.sha256
+          AAPT="$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)"
+          "$AAPT" dump badging sakhi-chat.apk | head -n 5
+      - uses: actions/upload-artifact@v4
         with:
-          name: sakhi-chat-apk
-          path: sakhi-chat-debug.apk
-          retention-days: 30
-          if-no-files-found: error
+          name: sakhi-chat-apk-v${{ env.VERSION }}
+          path: |
+            sakhi-chat.apk
+            sakhi-chat.apk.sha256
+      # Push builds only produce an artifact. A release is published only on a
+      # manual run, so the tag and asset always match the dispatched commit
+      # instead of being silently overwritten by every source push.
       - name: Publish GitHub Release (direct APK download)
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          cp sakhi-chat-debug.apk sakhi-chat.apk
-          if gh release view v0.1.0 >/dev/null 2>&1; then
-            gh release upload v0.1.0 sakhi-chat.apk --clobber
+          TAG="v$VERSION"
+          NOTES="Sakhi Chat $TAG (berry). Direct APK download: sakhi-chat.apk. Includes the in-app update check against the latest GitHub release. Note: this is a debug-signed APK and the berry appId is com.sakhichat.app, so it installs alongside the old v0.1.0 app (com.sakhi.chat) instead of upgrading it."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" sakhi-chat.apk sakhi-chat.apk.sha256 --clobber
+            gh release edit "$TAG" --title "Sakhi Chat $TAG" --notes "$NOTES"
           else
-            gh release create v0.1.0 sakhi-chat.apk --title 'Sakhi Chat v0.1.0' --notes 'Direct APK download: sakhi-chat.apk (debug-signed build; allow install from browser if Android asks). Web: https://foysalahamad102-devappq.github.io/sakhi-chat/'
+            gh release create "$TAG" sakhi-chat.apk sakhi-chat.apk.sha256 --target "$GITHUB_SHA" --title "Sakhi Chat $TAG" --notes "$NOTES"
           fi
+          gh release view "$TAG"
