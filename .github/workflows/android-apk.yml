@@ -13,7 +13,7 @@ on:
       - '.github/workflows/android-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -95,3 +95,15 @@ jobs:
           path: sakhi-chat-debug.apk
           retention-days: 30
           if-no-files-found: error
+      - name: Publish GitHub Release (direct APK download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp sakhi-chat-debug.apk sakhi-chat.apk
+          if gh release view v0.1.0 >/dev/null 2>&1; then
+            gh release upload v0.1.0 sakhi-chat.apk --clobber
+          else
+            gh release create v0.1.0 sakhi-chat.apk --title 'Sakhi Chat v0.1.0' --notes 'Direct APK download: sakhi-chat.apk (debug-signed build; allow install from browser if Android asks). Web: https://foysalahamad102-devappq.github.io/sakhi-chat/'
+          fi
