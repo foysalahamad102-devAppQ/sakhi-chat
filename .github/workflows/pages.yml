@@ -1,0 +1,63 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      VITE_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build for the /sakhi-chat/ project path
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$VITE_SUPABASE_URL"
+          test -n "$VITE_SUPABASE_ANON_KEY"
+          if [ -z "$VITE_VAPID_PUBLIC_KEY" ]; then echo '::warning::VAPID_PUBLIC_KEY secret is not set; web push will not work.'; fi
+          npx vite build --base=/sakhi-chat/
+          sed -i 's#href="/manifest#href="/sakhi-chat/manifest#g' dist/index.html
+          sed -i 's#"/icon-#"icon-#g; s#"start_url": "/"#"start_url": "."#g' dist/manifest.webmanifest
+          sed -i "s#'/icon-#'icon-#g" dist/sw.js
+          grep -rl "/sw.js" dist/assets || true
+          sed -i 's#"/sw.js"#"/sakhi-chat/sw.js"#g' dist/assets/*.js || true
+          sed -i "s#'/sw.js'#'/sakhi-chat/sw.js'#g" dist/assets/*.js || true
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
+          ls -la dist dist/assets
+          grep -o 'src="[^"]*"' dist/index.html || true
+          grep -o 'href="[^"]*"' dist/index.html || true
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
