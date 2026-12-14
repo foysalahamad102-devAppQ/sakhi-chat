@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "280908841333",
+    "project_id": "sakhi-chat-e058a",
+    "storage_bucket": "sakhi-chat-e058a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:280908841333:android:535150f15e7be7a09f133c",
+        "android_client_info": {
+          "package_name": "com.sakhichat.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvqRyj6yZNx_5AiedfrfpFI1sveKOw16I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
