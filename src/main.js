@@ -286,6 +286,10 @@ function renderList(err = '') {
       <button class="iconbtn" id="admin" title="অ্যাডমিন প্যানেল" hidden>⚙️</button>
       <button class="iconbtn" id="out" title="লগআউট">⎋</button>
     </div>
+    <button id="myprofile" style="display:flex;gap:12px;align-items:center;width:calc(100% - 28px);margin:10px 14px;padding:12px;border:0;border-radius:16px;background:var(--surface);color:var(--text);text-align:left">
+      <span class="avatar">${esc(initial(state.profile.display_name || state.profile.username))}</span>
+      <span><b>${esc(state.profile.display_name || state.profile.username)}</b><br><small>@${esc(state.profile.username)} · আমার প্রোফাইল</small></span>
+    </button>
     <div class="cms-slot" data-slot="home_top"></div>
     <div class="error" style="padding:0 14px">${esc(err)}</div>
     <div class="list">
@@ -297,6 +301,14 @@ function renderList(err = '') {
     <div class="cms-slot" data-slot="home_bottom"></div>
   </div>`;
   mountSlots(app, sb);
+  document.getElementById('myprofile').onclick = async () => {
+    const name = prompt(`আমার প্রোফাইল\nইউজারনেম: @${state.profile.username}\nইমেইল: ${state.me.email || ''}\n\nনাম বদলাতে নতুন নাম লিখুন:`, state.profile.display_name || '');
+    if (name === null || !name.trim()) return;
+    const { error } = await sb.from('profiles').update({ display_name: name.trim() }).eq('id', state.me.id);
+    if (error) return alert(error.message);
+    state.profile.display_name = name.trim();
+    renderList();
+  };
   const themeBtn = document.getElementById('theme');
   const paintThemeBtn = () => {
     const t = THEMES.find((x) => x.id === getTheme());
