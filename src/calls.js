@@ -1,4 +1,4 @@
-const RING_MS = 45000;
+const RING_MS = 30000; // গাইড অনুযায়ী ৩০ সেকেন্ডে missed
 let ctx = null;
 let channel = null;
 let overlay = null;
@@ -6,6 +6,10 @@ let active = null; // { call, name, room, joining, role }
 let incoming = null; // call row
 let ringTimer = null;
 let tick = null;
+let ringInt = null;
+let audioCtx = null;
+let facing = 'user';
+let speaker = false;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const kindLabel = (k) => (k === 'video' ? 'ভিডিও কল' : 'অডিও কল');
@@ -21,6 +25,39 @@ function ensureOverlay() {
 function hide() {
   overlay.hidden = true;
   overlay.innerHTML = '';
+}
+
+function ringStart() {
+  ringStop();
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const beep = () => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = 440; g.gain.value = 0.12; o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + 0.4);
+      navigator.vibrate?.([400, 200, 400]);
+    };
+    beep(); ringInt = setInterval(beep, 1500);
+  } catch { /* ignore */ }
+}
+function ringStop() { clearInterval(ringInt); ringInt = null; try { navigator.vibrate?.(0); } catch { /* ignore */ } }
+
+async function ensureMedia(kind) {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === 'video' });
+    s.getTracks().forEach((t) => t.stop());
+    return true;
+  } catch (e) {
+    const what = kind === 'video' ? 'মাইক্রোফোন ও ক্যামেরা' : 'মাইক্রোফোন';
+    if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') {
+      ensureOverlay();
+      showCard('অনুমতি দরকার', `${what}-এর অনুমতি ছাড়া কল করা যাবে না। ফোনের সেটিংস → অ্যাপ → সখী চ্যাট → অনুমতি-তে গিয়ে ${what} চালু করুন।`,
+        [{ label: 'ঠিক আছে', cls: 'accept', fn: hide }]);
+    } else if (e?.name === 'NotFoundError') toast('ফোনে মাইক/ক্যামেরা পাওয়া যায়নি।');
+    else if (e?.name === 'NotReadableError') toast('মাইক/ক্যামেরা অন্য অ্যাপ ব্যবহার করছে। সেটি বন্ধ করে আবার চেষ্টা করুন।');
+    else toast('মাইক/ক্যামেরা চালু করা যায়নি।');
+    return false;
+  }
 }
 
 function toast(msg) {
@@ -76,10 +113,23 @@ export function stopCalls() {
 
 export async function startCall(conversationId, kind, name) {
   if (active || incoming) return toast('আরেকটি কল চলছে।');
+  if (!(await ensureMedia(kind))) return;
+  // একই চ্যাটে অন্য কল চললে busy (call-fix.sql-এর পরে লগেও থাকবে)
+  const since = new Date(Date.now() - 6 * 3600e3).toISOString();
+  const { data: busyRows } = await ctx.sb.from('calls').select('id,status,created_at,caller_id')
+    .eq('conversation_id', conversationId).in('status', ['ringing', 'accepted']).gt('created_at', since);
+  const busy = (busyRows || []).some((r) => r.caller_id !== ctx.getMe().id &&
+    (r.status === 'accepted' || Date.now() - new Date(r.created_at).getTime() < RING_MS + 3000));
+  if (busy) {
+    await ctx.sb.from('calls').insert({ conversation_id: conversationId, kind, status: 'busy', ended_at: new Date().toISOString() });
+    return toast(`${name} এখন অন্য কলে ব্যস্ত আছেন।`);
+  }
   const { data: call, error } = await ctx.sb.from('calls').insert({ conversation_id: conversationId, kind }).select().single();
   if (error) return toast('কল শুরু করা যায়নি: ' + error.message);
   active = { call, name, room: null, joining: false, role: 'caller' };
   showCard(name, kindLabel(kind) + ' করা হচ্ছে…', [{ label: 'বাতিল', cls: 'end', fn: () => endCall('missed') }]);
+  ringStart();
+  ctx.sb.functions.invoke('call-notify', { body: { call_id: call.id } }).catch(() => {});
   ringTimer = setTimeout(() => {
     if (active && active.call.id === call.id && !active.joining) {
       endCall('missed');
@@ -94,7 +144,8 @@ async function onInsert(c) {
   if (incoming?.id === c.id || active?.call.id === c.id) return; // একই কল দুইবার নয়
   if (Date.now() - new Date(c.created_at).getTime() > RING_MS) return;
   if (active || incoming) {
-    await ctx.sb.from('calls').update({ status: 'declined' }).eq('id', c.id);
+    const { error } = await ctx.sb.from('calls').update({ status: 'busy', ended_at: new Date().toISOString() }).eq('id', c.id).eq('status', 'ringing');
+    if (error) await ctx.sb.from('calls').update({ status: 'declined' }).eq('id', c.id).eq('status', 'ringing');
     return;
   }
   let conv = ctx.getConvs().find((x) => x.id === c.conversation_id);
@@ -104,13 +155,17 @@ async function onInsert(c) {
   }
   const name = conv?.name || 'কেউ একজন';
   incoming = c;
+  ringStart();
   showCard(name, kindLabel(c.kind) + ' আসছে…', [
     { label: 'ধরুন', cls: 'accept', fn: () => acceptIncoming(name) },
     { label: 'কাটুন', cls: 'end', fn: declineIncoming },
   ]);
-  setTimeout(() => {
-    if (incoming && incoming.id === c.id) { incoming = null; hide(); }
-  }, RING_MS);
+  setTimeout(async () => {
+    if (incoming && incoming.id === c.id) {
+      incoming = null; ringStop(); hide(); toast('মিসড কল।');
+      await ctx.sb.from('calls').update({ status: 'missed', ended_at: new Date().toISOString() }).eq('id', c.id).eq('status', 'ringing');
+    }
+  }, Math.max(1000, RING_MS - (Date.now() - new Date(c.created_at).getTime())));
 }
 
 function onUpdate(c) {
@@ -120,7 +175,9 @@ function onUpdate(c) {
       clearTimeout(ringTimer);
       joinRoom();
     } else if (c.status === 'declined') {
-      cleanup('কল কেটে দেওয়া হয়েছে।');
+      cleanup('কল প্রত্যাখ্যান করা হয়েছে।');
+    } else if (c.status === 'busy') {
+      cleanup('এখন ব্যস্ত আছেন।');
     } else if (c.status === 'ended' || c.status === 'missed') {
       cleanup('কল শেষ হয়েছে।');
     }
@@ -137,18 +194,27 @@ function onUpdate(c) {
 async function acceptIncoming(name) {
   const c = incoming;
   if (!c) return;
+  if (!(await ensureMedia(c.kind))) return; // অনুমতি না দিলে incoming স্ক্রিনে ফিরে যাওয়া যায়
   incoming = null;
+  ringStop();
   active = { call: { ...c, status: 'accepted' }, name, room: null, joining: false, role: 'callee' };
-  const { error } = await ctx.sb.from('calls').update({ status: 'accepted' }).eq('id', c.id);
-  if (error) return cleanup('কল ধরা যায়নি।');
+  let { data, error } = await ctx.sb.from('calls')
+    .update({ status: 'accepted', answered_at: new Date().toISOString() })
+    .eq('id', c.id).eq('status', 'ringing').select();
+  if (error) { // call-fix.sql এখনো না চললে পুরোনো স্কিমায় চেষ্টা
+    ({ data, error } = await ctx.sb.from('calls').update({ status: 'accepted' })
+      .eq('id', c.id).eq('status', 'ringing').select());
+  }
+  if (error || !data?.length) return cleanup('কলটি আর চালু নেই।');
   joinRoom();
 }
 
 async function declineIncoming() {
   const c = incoming;
   incoming = null;
+  ringStop();
   hide();
-  if (c) await ctx.sb.from('calls').update({ status: 'declined' }).eq('id', c.id);
+  if (c) await ctx.sb.from('calls').update({ status: 'declined', ended_at: new Date().toISOString() }).eq('id', c.id).eq('status', 'ringing');
 }
 
 async function endCall(status = 'ended') {
@@ -161,7 +227,8 @@ async function endCall(status = 'ended') {
 // ---------- LiveKit room ----------
 async function joinRoom() {
   active.joining = true;
-  const { Room, RoomEvent } = await import('livekit-client'); // শুধু কলের সময় লোড হবে
+  ringStop();
+  const { Room, RoomEvent, Track, ConnectionQuality, VideoPresets, VideoQuality, DisconnectReason } = await import('livekit-client'); // শুধু কলের সময় লোড হবে
   const isVideo = active.call.kind === 'video';
   const { data, error } = await ctx.sb.functions.invoke('livekit-token', { body: { call_id: active.call.id } });
   if (error || !data?.token) return failJoin('কলে সংযোগ করা যায়নি (টোকেন)।');
@@ -174,13 +241,20 @@ async function joinRoom() {
     <button class="callbtn accept" id="enable-audio" hidden>🔊 শব্দ চালু করুন</button>
     <div class="call-actions bar">
       <button class="callbtn round" id="mute">🎤</button>
-      ${isVideo ? '<button class="callbtn round" id="cam">📹</button>' : ''}
-      <button class="callbtn end round" id="hang">✕</button>
+      ${isVideo ? '<button class="callbtn round" id="cam">📹</button><button class="callbtn round" id="flip">🔄</button>' : ''}
+      <button class="callbtn round" id="spk">🔊</button>
+      <button class="callbtn end round" id="hang">📞</button>
     </div></div>`;
   const remote = overlay.querySelector('#remote');
   const local = overlay.querySelector('#local');
 
-  const room = new Room({ adaptiveStream: true, dynacast: true });
+  speaker = isVideo; facing = 'user';
+  const room = new Room({
+    adaptiveStream: true, dynacast: true,
+    audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    videoCaptureDefaults: { resolution: VideoPresets.h720.resolution, facingMode: 'user' },
+    publishDefaults: { simulcast: true, videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360], dtx: true, red: true },
+  });
   active.room = room;
 
   room.on(RoomEvent.TrackSubscribed, (track) => {
@@ -190,7 +264,25 @@ async function joinRoom() {
     startTimer();
   });
   room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((e) => e.remove()));
-  room.on(RoomEvent.ParticipantDisconnected, () => endCall('ended'));
+  let peerGone = null;
+  room.on(RoomEvent.ParticipantConnected, () => { clearTimeout(peerGone); });
+  room.on(RoomEvent.ParticipantDisconnected, () => {
+    toast('অপর পক্ষের সংযোগ বিচ্ছিন্ন, অপেক্ষা করা হচ্ছে…');
+    peerGone = setTimeout(() => { if (active?.room === room) endCall('ended'); }, 20000);
+  });
+  room.on(RoomEvent.Reconnecting, () => toast('নেট দুর্বল — আবার সংযোগ হচ্ছে…'));
+  room.on(RoomEvent.Reconnected, () => toast('সংযোগ ফিরেছে।'));
+  room.on(RoomEvent.ConnectionQualityChanged, (q, p) => {
+    if (!p.isLocal) return;
+    const poor = q === ConnectionQuality.Poor || q === ConnectionQuality.Lost;
+    room.remoteParticipants.forEach((rp) => rp.videoTrackPublications.forEach((pub) => {
+      try { pub.setVideoQuality(poor ? VideoQuality.LOW : VideoQuality.HIGH); } catch { /* ignore */ }
+    }));
+    if (poor) toast('নেট দুর্বল — ভিডিওর মান কমানো হয়েছে, অডিও আগে ঠিক রাখা হচ্ছে।');
+  });
+  room.on(RoomEvent.Disconnected, (reason) => {
+    if (active?.room === room && reason !== DisconnectReason.CLIENT_INITIATED) toast('সংযোগ ছিন্ন হয়েছে।');
+  });
   room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
     const b = overlay.querySelector('#enable-audio');
     if (b) b.hidden = room.canPlaybackAudio;
@@ -203,6 +295,27 @@ async function joinRoom() {
     const on = room.localParticipant.isMicrophoneEnabled;
     await room.localParticipant.setMicrophoneEnabled(!on);
     muteBtn.textContent = on ? '🔇' : '🎤';
+  };
+  const flipBtn = overlay.querySelector('#flip');
+  if (flipBtn) flipBtn.onclick = async () => {
+    const t = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack;
+    if (!t) return;
+    facing = facing === 'user' ? 'environment' : 'user';
+    try {
+      await t.restartTrack({ facingMode: facing, resolution: VideoPresets.h720.resolution });
+      local.style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
+    } catch { facing = facing === 'user' ? 'environment' : 'user'; toast('ক্যামেরা বদলানো যায়নি।'); }
+  };
+  const spkBtn = overlay.querySelector('#spk');
+  spkBtn.onclick = async () => {
+    speaker = !speaker;
+    spkBtn.textContent = speaker ? '🔊' : '🔈';
+    try {
+      const outs = await Room.getLocalDevices('audiooutput');
+      const want = speaker ? outs.find((d) => /speaker/i.test(d.label)) : outs.find((d) => /earpiece|phone|default/i.test(d.label));
+      if (want) await room.switchActiveDevice('audiooutput', want.deviceId);
+      else toast(speaker ? 'স্পিকার চালু' : 'স্পিকার বন্ধ');
+    } catch { toast('এই ডিভাইসে স্পিকার বদলানো যায়নি।'); }
   };
   const camBtn = overlay.querySelector('#cam');
   if (camBtn) {
@@ -246,6 +359,7 @@ async function failJoin(msg) {
 }
 
 function cleanup(msg) {
+  ringStop();
   clearTimeout(ringTimer);
   clearInterval(tick);
   tick = null;
@@ -255,3 +369,6 @@ function cleanup(msg) {
   if (overlay) hide();
   if (msg) toast(msg);
 }
+
+// Native push চাপলে চলমান ringing কল খোলা
+export async function openPendingIncoming() { await checkPending(); }

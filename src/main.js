@@ -1,6 +1,7 @@
 import './style.css';
 import { createClient } from '@supabase/supabase-js';
-import { initCalls, startCall, stopCalls } from './calls.js';
+import { initCalls, startCall, stopCalls, openPendingIncoming } from './calls.js';
+import { initNativePush, removeNativePush } from './native-push.js';
 import { crowd } from './crowd.js';
 import { registerSW, pushSupported, pushEnabled, enablePush, removePush } from './push.js';
 import { mountSlots, isAdmin, openAdmin } from './cms.js';
@@ -69,6 +70,7 @@ async function route() {
   if (!data) return renderProfileSetup();
   await loadConvs();
   initCalls({ sb, getMe: () => state.me, getConvs: () => state.convs, reloadConvs: loadConvs });
+  initNativePush(sb, state.me.id, () => openPendingIncoming());
   renderList();
   const deep = new URLSearchParams(location.search).get('c');
   if (deep) {
@@ -317,7 +319,7 @@ function renderList(err = '') {
   } else {
     bell.onclick = () => alert('নোটিফিকেশনের জন্য VAPID কী সেট করতে হবে (README দেখুন) এবং ব্রাউজারকে পুশ সমর্থন করতে হবে।');
   }
-  document.getElementById('out').onclick = async () => { stopCalls(); await removePush(sb); await sb.auth.signOut(); state.me = null; urlCache.clear(); renderAuth(); };
+  document.getElementById('out').onclick = async () => { stopCalls(); await removeNativePush(sb); await removePush(sb); await sb.auth.signOut(); state.me = null; urlCache.clear(); renderAuth(); };
   document.getElementById('new').onclick = async () => {
     const u = prompt('যার সাথে কথা বলতে চান তার ইউজারনেম:');
     if (!u) return;

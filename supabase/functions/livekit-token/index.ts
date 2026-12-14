@@ -23,14 +23,18 @@ Deno.serve(async (req) => {
     // RLS: সদস্য না হলে সারি পাওয়া যাবে না
     const { data: call } = await sb.from('calls').select('id,status').eq('id', call_id).maybeSingle();
     if (!call) return json({ error: 'forbidden' }, 403);
-    if (['declined', 'ended', 'missed'].includes(call.status)) return json({ error: 'call over' }, 410);
+    if (!['ringing', 'accepted'].includes(call.status)) return json({ error: 'call not active' }, 409);
 
-    const at = new AccessToken(Deno.env.get('LIVEKIT_API_KEY')!, Deno.env.get('LIVEKIT_API_SECRET')!, {
+    const lkKey = Deno.env.get('LIVEKIT_API_KEY');
+    const lkSecret = Deno.env.get('LIVEKIT_API_SECRET');
+    const lkUrl = Deno.env.get('LIVEKIT_URL');
+    if (!lkKey || !lkSecret || !lkUrl) return json({ error: 'server not configured' }, 500);
+    const at = new AccessToken(lkKey, lkSecret, {
       identity: user.id,
       ttl: '1h',
     });
-    at.addGrant({ roomJoin: true, room: call.id, canPublish: true, canSubscribe: true });
-    return json({ token: await at.toJwt(), url: Deno.env.get('LIVEKIT_URL') });
+    at.addGrant({ roomJoin: true, room: call.id, canPublish: true, canSubscribe: true, canPublishData: true });
+    return json({ token: await at.toJwt(), url: lkUrl, room: call.id });
   } catch (e) {
     return json({ error: String(e) }, 500);
   }
