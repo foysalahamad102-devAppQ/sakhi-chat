@@ -22,3 +22,7 @@ npm run android:apk      # debug APK (Android SDK/JDK 21 লাগবে)
 - ওয়েব push (VAPID/service worker) Android অ্যাপে কাজ করবে না — native push-এর জন্য Firebase FCM + `@capacitor/push-notifications` পরে লাগবে।
 - কল (LiveKit) চলতে LiveKit সেটআপ + আসল ডিভাইসে ক্যামেরা/মাইক পরীক্ষা বাকি; এখানে শুধু build/sync যাচাই হয়েছে, ফোনে চালিয়ে দেখা হয়নি।
 - আইকন `assets/icon.png` (512px থেকে তৈরি) — ভালো মানের জন্য 1024px আইকন দিলে আবার generate করতে হবে।
+
+## Release signing (v0.6.1+)
+
+CI builds assembleRelease and re-signs with a persistent release keystore stored only in GitHub Actions secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. The workflow zipaligns, signs with apksigner, and verifies with apksigner verify --print-certs. Do not rotate these secrets casually: a different key cannot update installed apps. Users on debug-signed v0.6.0 must uninstall once before installing v0.6.1; later release-signed updates install over it.
